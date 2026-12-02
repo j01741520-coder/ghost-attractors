@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "selfcheck-on-math-save",
+      "description": "保存即测（spec 第 4.3 节，2026-11-06 提交准备时加）：agent 改了数学层（src/core/ 下的文件或系统登记表 src/registry.ts）之后，先重跑数值自检再继续，方程、步长、初值改错当场报出来。Re-run the numeric self-check after the agent saves a math-layer file.",
+      "enabled": true,
+      "trigger": "PostFileSave",
+      "matcher": "(src[\\\\/]core[\\\\/][^\\\\/]+|src[\\\\/]registry)\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "你刚改了数学层文件（src/core/ 或 src/registry.ts）。先在仓库根目录运行 npm run check：三条全部通过（3/3）才能继续；有 FAIL 就停下，把输出给用户看，按 math-conventions.md 先修数学层，不要接着做别的。You just changed a math-layer file: run npm run check in the repo root now and continue only if all 3 checks pass; on any FAIL, stop and show the output."
+      }
+    }
+  ]
+}

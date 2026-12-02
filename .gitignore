@@ -1,0 +1,11 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 日志与系统文件
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# 注意：.kiro/ 必须入库（Kiroween 硬性要求，忽略掉直接取消资格），不要加到这里

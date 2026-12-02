@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ghost Attractors · Chaos Laboratory</title>
+    <style>
+      /* 标题字体 Grenze Gotisch（SIL OFL 1.1，许可证见 public/fonts/OFL-GrenzeGotisch.txt），只含拉丁字符 */
+      @font-face {
+        font-family: 'Grenze Gotisch';
+        src: url('/fonts/GrenzeGotisch-latin.woff2') format('woff2');
+        font-weight: 100 900;
+        font-style: normal;
+        font-display: swap;
+      }
+      :root {
+        --bg: #05070d;
+        --ui-dim: #5d6f8e;
+        --ui-bright: #a6faff;
+        --ui-line: rgba(93, 111, 142, 0.45);
+        --ui-text: #b9c6dc;
+        --math-font: math, 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', serif;
+        --ui-font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+      }
+      #app {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+      #hint {
+        position: fixed;
+        left: 16px;
+        bottom: 14px;
+        pointer-events: none;
+        color: var(--ui-dim);
+        font: var(--ui-font);
+        letter-spacing: 0.04em;
+      }
+      #left {
+        position: fixed;
+        top: 14px;
+        left: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      #systems {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      #card {
+        box-sizing: border-box;
+        width: 300px;
+        gap: 10px;
+      }
+      #card .card-title {
+        color: var(--ui-bright);
+        font-size: 13px;
+      }
+      #card .card-label {
+        margin-bottom: 4px;
+        font-size: 11px;
+      }
+      #card .card-formula {
+        display: grid;
+        gap: 6px;
+        color: var(--ui-bright);
+      }
+      /* grid 子项默认按内容最小宽度撑开；归零后才量得到卡片真实可用宽度 */
+      #card .card-body,
+      #card .card-section,
+      #card .card-eq {
+        min-width: 0;
+      }
+      #card .card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      #card .card-body {
+        display: grid;
+        gap: 10px;
+      }
+      /* 折叠后只剩系统名一行，宽度随内容收窄 */
+      #card.collapsed {
+        width: auto;
+      }
+      #card math {
+        font-family: var(--math-font);
+        font-size: 15px;
+      }
+      #card .card-plain p {
+        margin: 0 0 4px;
+        color: var(--ui-text);
+        line-height: 1.6;
+      }
+      #card .card-plain p.pending {
+        color: var(--ui-dim);
+        font-style: italic;
+      }
+      #card .card-params {
+        display: grid;
+        gap: 2px;
+      }
+      #card .card-param {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 22px;
+        color: var(--ui-bright);
+      }
+      #card .card-param math {
+        font-size: 14px;
+      }
+      #card .card-range {
+        color: var(--ui-dim);
+        font-size: 11px;
+      }
+      #systems button {
+        padding: 4px 10px;
+        border: 1px solid var(--ui-line);
+        border-radius: 3px;
+        background: transparent;
+        color: var(--ui-dim);
+        font: var(--ui-font);
+        letter-spacing: 0.04em;
+        cursor: pointer;
+      }
+      #systems button:hover,
+      #systems button:focus-visible {
+        color: var(--ui-bright);
+        outline: none;
+      }
+      #systems button[aria-pressed='true'] {
+        border-color: var(--ui-bright);
+        color: var(--ui-bright);
+      }
+      #side {
+        position: fixed;
+        top: 14px;
+        right: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .panel {
+        display: grid;
+        gap: 6px;
+        padding: 10px 12px;
+        border: 1px solid var(--ui-line);
+        border-radius: 3px;
+        background: rgba(5, 7, 13, 0.6);
+        color: var(--ui-dim);
+        font: var(--ui-font);
+        letter-spacing: 0.04em;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #params.locked .param {
+        opacity: 0.4;
+      }
+      #params input[type='range']:disabled {
+        cursor: not-allowed;
+      }
+      #params .param {
+        display: grid;
+        grid-template-columns: 1.2em 160px 4.5em;
+        align-items: center;
+        gap: 8px;
+      }
+      #params .symbol {
+        color: var(--ui-bright);
+      }
+      #params input[type='range'] {
+        width: 160px;
+        margin: 0;
+        accent-color: var(--ui-bright);
+        cursor: pointer;
+      }
+      #params output {
+        color: var(--ui-bright);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      #twin .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      #twin button,
+      #presets button,
+      #card .card-head button {
+        padding: 2px 10px;
+        border: 1px solid var(--ui-line);
+        border-radius: 3px;
+        background: transparent;
+        color: var(--ui-dim);
+        font: var(--ui-font);
+        letter-spacing: 0.04em;
+        cursor: pointer;
+      }
+      #twin button:hover,
+      #twin button:focus-visible,
+      #presets button:hover,
+      #presets button:focus-visible,
+      #card .card-head button:hover,
+      #card .card-head button:focus-visible {
+        color: var(--ui-bright);
+        outline: none;
+      }
+      #twin button[aria-pressed='true'],
+      #presets button[aria-pressed='true'] {
+        border-color: var(--ui-bright);
+        color: var(--ui-bright);
+      }
+      #presets .buttons {
+        display: flex;
+        gap: 6px;
+      }
+      #twin .legend {
+        display: flex;
+        gap: 16px;
+      }
+      #twin .swatch {
+        display: inline-block;
+        width: 14px;
+        height: 3px;
+        margin-right: 6px;
+        vertical-align: middle;
+      }
+      #twin dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 12px;
+        margin: 0;
+      }
+      #twin dd {
+        margin: 0;
+        text-align: right;
+        color: var(--ui-bright);
+        font-variant-numeric: tabular-nums;
+      }
+      #twin dd.frozen {
+        font-weight: bold;
+      }
+      #poster {
+        position: fixed;
+        right: 16px;
+        bottom: 12px;
+        padding: 4px 10px;
+        border: 1px solid var(--ui-line);
+        border-radius: 3px;
+        background: rgba(5, 7, 13, 0.6);
+        color: var(--ui-dim);
+        font: var(--ui-font);
+        letter-spacing: 0.04em;
+        cursor: pointer;
+      }
+      #poster:hover,
+      #poster:focus-visible {
+        border-color: var(--ui-bright);
+        color: var(--ui-bright);
+        outline: none;
+      }
+      #poster:disabled {
+        opacity: 0.5;
+        cursor: progress;
+      }
+
+      /* ---- 普通皮肤下不显示的 v2 元素：标题、召唤列表标题、公式预览、一句话、临界提示 ---- */
+      #brand,
+      #systems .sys-title,
+      #systems .sys-formula,
+      #systems .sys-line {
+        display: none;
+      }
+      #params .regime {
+        display: flex;
+        gap: 8px;
+        color: var(--ui-dim);
+        font-size: 11px;
+      }
+
+      /* ================================================================== *
+       * 幽灵皮肤 v2（2026-11-06，按用户参考图）：暗色半透明玻璃面板、细紫边、无衬线正文、
+       * 大写小字分区标题、哥特体大标题。颜色与字体全部取自 CSS 变量（由 skin/theme.ts 的 UI 注入）。
+       * ================================================================== */
+      body[data-skin='haunted'] {
+        background: var(--g-bg);
+        color: var(--g-text);
+        font-family: var(--g-body-font);
+      }
+      body[data-skin='haunted'] .panel,
+      body[data-skin='haunted'] #systems {
+        box-sizing: border-box;
+        padding: 12px 14px;
+        border: 1px solid var(--g-border);
+        border-radius: 10px;
+        background: var(--g-glass);
+        -webkit-backdrop-filter: blur(var(--g-blur));
+        backdrop-filter: blur(var(--g-blur));
+        box-shadow: 0 10px 30px var(--g-shadow);
+        color: var(--g-text);
+        font: 12px/1.6 var(--g-body-font);
+        letter-spacing: 0.01em;
+      }
+      body[data-skin='haunted'] .panel .title,
+      body[data-skin='haunted'] #systems .sys-title,
+      body[data-skin='haunted'] #card .card-label {
+        color: var(--g-dim);
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      /* 顶部标题 */
+      body[data-skin='haunted'] #brand {
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+      body[data-skin='haunted'] #brand .ghost {
+        width: 46px;
+        height: 46px;
+        filter: drop-shadow(0 0 10px var(--g-purple-glow));
+        animation: ghost-float 4.8s ease-in-out infinite;
+      }
+      body[data-skin='haunted'] #brand .ghost .body {
+        fill: url(#ghost-fill);
+      }
+      body[data-skin='haunted'] #brand .ghost .eye {
+        fill: var(--g-bg);
+      }
+      body[data-skin='haunted'] #brand h1 {
+        margin: 0;
+        color: var(--g-bright);
+        font: 700 48px/1 var(--g-title-font);
+        letter-spacing: 0.02em;
+        text-shadow: 0 0 18px var(--g-purple-glow), 0 0 44px var(--g-purple-glow);
+      }
+      body[data-skin='haunted'] #brand p {
+        margin: 6px 0 0;
+        color: var(--g-dim);
+        font-size: 11px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+      }
+      body[data-skin='haunted'] #brand p .zh {
+        font-family: var(--g-serif-font);
+        letter-spacing: 0.3em;
+      }
+      body[data-skin='haunted'] #brand .live {
+        margin-left: 10px;
+        color: var(--g-accent);
+      }
+      body[data-skin='haunted'] #brand .live i {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        margin-right: 6px;
+        border-radius: 50%;
+        background: var(--g-accent);
+        box-shadow: 0 0 8px var(--g-accent);
+        vertical-align: 1px;
+        animation: live-pulse 1.6s ease-in-out infinite;
+      }
+      @keyframes ghost-float {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-4px);
+        }
+      }
+      @keyframes live-pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.35;
+        }
+      }
+
+      /* 左栏：召唤列表 + 公式卡片 */
+      body[data-skin='haunted'] #left {
+        top: 16px;
+        left: 16px;
+        width: 300px;
+        max-height: calc(100vh - 64px);
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--g-border) transparent;
+      }
+      body[data-skin='haunted'] #systems {
+        width: 100%;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
+      body[data-skin='haunted'] #systems .sys-title {
+        display: block;
+        margin-bottom: 2px;
+      }
+      body[data-skin='haunted'] #systems button {
+        display: grid;
+        gap: 2px;
+        padding: 8px 10px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: var(--g-faint);
+        color: var(--g-text);
+        font: 13px/1.35 var(--g-body-font);
+        letter-spacing: 0.01em;
+        text-align: left;
+        transition: border-color 0.2s, background 0.2s;
+      }
+      body[data-skin='haunted'] #systems .sys-name {
+        color: var(--g-bright);
+        font-weight: 600;
+      }
+      /* 公式预览（2026-11-06 用户说首屏左栏太乱）：幽灵皮肤下也不显示，当前系统的公式在下面的公式卡片里 */
+      /* 一句话（haunted-rollout 需求 3）：公式预览下面一行，太长时折行 */
+      body[data-skin='haunted'] #systems .sys-line {
+        display: block;
+        margin-top: 1px;
+        color: var(--g-dim);
+        font-size: 11.5px;
+        line-height: 1.45;
+      }
+      body[data-skin='haunted'] #systems button:hover,
+      body[data-skin='haunted'] #systems button:focus-visible {
+        border-color: var(--g-border);
+        background: var(--g-wash);
+        color: var(--g-text);
+        outline: none;
+      }
+      body[data-skin='haunted'] #systems button[aria-pressed='true'] {
+        border-color: var(--g-border-active);
+        background: linear-gradient(90deg, var(--g-wash), var(--g-faint));
+        box-shadow: inset 3px 0 0 var(--g-accent), 0 0 18px var(--g-wash);
+      }
+      /* 英文一句话只在当前系统的卡片上显示（2026-11-06 用户说首屏左栏太乱） */
+      body[data-skin='haunted'] #systems .sys-line-en {
+        display: none;
+        margin-top: 0;
+        font-size: 10.5px;
+        line-height: 1.35;
+        opacity: 0.8;
+      }
+      body[data-skin='haunted'] #systems button[aria-pressed='true'] .sys-line-en {
+        display: block;
+      }
+      body[data-skin='haunted'] #systems button[aria-pressed='true'] .sys-line {
+        color: var(--g-text);
+      }
+      body[data-skin='haunted'] #card {
+        width: 100%;
+      }
+      body[data-skin='haunted'] #card .card-title {
+        color: var(--g-bright);
+        font: 600 19px/1.2 var(--g-title-font);
+        letter-spacing: 0.02em;
+      }
+      body[data-skin='haunted'] #card .card-formula,
+      body[data-skin='haunted'] #card .card-param {
+        color: var(--g-bright);
+      }
+      body[data-skin='haunted'] #card .card-plain p {
+        color: var(--g-text);
+      }
+      body[data-skin='haunted'] #card .card-range {
+        color: var(--g-dim);
+      }
+
+      /* 右栏：参数、预设、双生、渲染 */
+      body[data-skin='haunted'] #side {
+        top: 16px;
+        right: 16px;
+        width: 300px;
+        gap: 10px;
+      }
+      body[data-skin='haunted'] #params .param {
+        grid-template-columns: 1.4em 1fr 3.8em;
+        gap: 10px;
+      }
+      body[data-skin='haunted'] #params .symbol {
+        color: var(--g-bright);
+        font: italic 15px var(--g-serif-font);
+      }
+      body[data-skin='haunted'] #params output {
+        color: var(--g-bright);
+        font-size: 12px;
+      }
+      body[data-skin='haunted'] #params input[type='range'],
+      body[data-skin='haunted'] #render input[type='range'] {
+        width: 100%;
+        height: 18px;
+        margin: 0;
+        background: transparent;
+        -webkit-appearance: none;
+        appearance: none;
+        cursor: pointer;
+      }
+      body[data-skin='haunted'] #params input[type='range']::-webkit-slider-runnable-track,
+      body[data-skin='haunted'] #render input[type='range']::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(to right, var(--g-accent) var(--fill, 50%), var(--g-track) var(--fill, 50%));
+      }
+      body[data-skin='haunted'] #params input[type='range']::-webkit-slider-thumb,
+      body[data-skin='haunted'] #render input[type='range']::-webkit-slider-thumb {
+        width: 14px;
+        height: 14px;
+        margin-top: -5px;
+        border: 2px solid var(--g-accent);
+        border-radius: 50%;
+        background: var(--g-bright);
+        box-shadow: 0 0 10px var(--g-accent-glow);
+        -webkit-appearance: none;
+        appearance: none;
+      }
+      body[data-skin='haunted'] #params input[type='range']::-moz-range-track,
+      body[data-skin='haunted'] #render input[type='range']::-moz-range-track {
+        height: 4px;
+        border-radius: 2px;
+        background: var(--g-track);
+      }
+      body[data-skin='haunted'] #params input[type='range']::-moz-range-progress,
+      body[data-skin='haunted'] #render input[type='range']::-moz-range-progress {
+        height: 4px;
+        border-radius: 2px;
+        background: var(--g-accent);
+      }
+      body[data-skin='haunted'] #params input[type='range']::-moz-range-thumb,
+      body[data-skin='haunted'] #render input[type='range']::-moz-range-thumb {
+        width: 10px;
+        height: 10px;
+        border: 2px solid var(--g-accent);
+        border-radius: 50%;
+        background: var(--g-bright);
+        box-shadow: 0 0 10px var(--g-accent-glow);
+      }
+      body[data-skin='haunted'] #params .regime {
+        flex-wrap: wrap;
+        align-items: center;
+        margin: -2px 0 2px 24px;
+        color: var(--g-dim);
+        font-size: 11px;
+      }
+      body[data-skin='haunted'] #params .regime .badge {
+        padding: 1px 8px;
+        border: 1px solid var(--g-accent);
+        border-radius: 999px;
+        background: var(--g-accent-wash);
+        color: var(--g-accent);
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+      body[data-skin='haunted'] #params .regime[data-state='near'] .state {
+        color: var(--g-accent-soft);
+        animation: live-pulse 1.2s ease-in-out infinite;
+      }
+      body[data-skin='haunted'] #params .regime[data-state='chaotic'] .state {
+        color: var(--g-bright);
+      }
+      body[data-skin='haunted'] #twin button,
+      body[data-skin='haunted'] #presets button,
+      body[data-skin='haunted'] #render button,
+      body[data-skin='haunted'] #card .card-head button {
+        padding: 3px 12px;
+        border: 1px solid var(--g-border);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--g-text);
+        font: 11px/1.6 var(--g-body-font);
+        letter-spacing: 0.04em;
+        cursor: pointer;
+      }
+      body[data-skin='haunted'] #twin button:hover,
+      body[data-skin='haunted'] #presets button:hover,
+      body[data-skin='haunted'] #render button:hover,
+      body[data-skin='haunted'] #card .card-head button:hover {
+        border-color: var(--g-border-active);
+        color: var(--g-bright);
+      }
+      body[data-skin='haunted'] #twin button[aria-pressed='true'],
+      body[data-skin='haunted'] #presets button[aria-pressed='true'],
+      body[data-skin='haunted'] #render button[aria-pressed='true'] {
+        border-color: var(--g-accent);
+        background: var(--g-accent-wash);
+        color: var(--g-accent);
+        box-shadow: 0 0 12px var(--g-accent-glow);
+      }
+      body[data-skin='haunted'] #twin .head,
+      body[data-skin='haunted'] #render .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--g-text);
+      }
+      body[data-skin='haunted'] #twin dd {
+        color: var(--g-bright);
+      }
+      body[data-skin='haunted'] #twin .swatch {
+        box-shadow: 0 0 8px currentColor;
+      }
+      body[data-skin='haunted'] #render .note {
+        color: var(--g-accent-soft);
+        font-size: 11px;
+      }
+      /* 时间流速（2026-11-06，笔头蝴蝶）：标题与数值一行，滑杆一行 */
+      body[data-skin='haunted'] #render .flow {
+        display: grid;
+        gap: 4px;
+        margin-top: 2px;
+      }
+      body[data-skin='haunted'] #render .flow output {
+        color: var(--g-bright);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* 底部：实时读数与海报按钮 */
+      body[data-skin='haunted'] #hint {
+        left: 18px;
+        bottom: 16px;
+        color: var(--g-dim);
+        font: 11px/1.6 var(--g-body-font);
+        letter-spacing: 0.04em;
+        text-shadow: 0 1px 6px var(--g-shadow);
+        font-variant-numeric: tabular-nums;
+      }
+      body[data-skin='haunted'] #poster {
+        right: 16px;
+        bottom: 14px;
+        padding: 7px 18px;
+        border: 1px solid var(--g-accent);
+        border-radius: 999px;
+        background: var(--g-glass);
+        -webkit-backdrop-filter: blur(var(--g-blur));
+        backdrop-filter: blur(var(--g-blur));
+        color: var(--g-bright);
+        font: 600 12px/1.6 var(--g-body-font);
+        letter-spacing: 0.06em;
+        box-shadow: 0 0 16px var(--g-accent-glow);
+      }
+      body[data-skin='haunted'] #poster:hover,
+      body[data-skin='haunted'] #poster:focus-visible {
+        border-color: var(--g-accent-soft);
+        background: var(--g-accent-wash);
+        color: var(--g-bright);
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="app"></canvas>
+    <header id="brand">
+      <svg class="ghost" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="ghost-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style="stop-color: var(--g-bright)" />
+            <stop offset="1" style="stop-color: var(--g-purple)" />
+          </linearGradient>
+        </defs>
+        <path
+          class="body"
+          d="M11 28C11 15.8 19.8 6 32 6s21 9.8 21 22v26q-3.5-5-7-0t-7 0t-7 0t-7 0t-7 0t-7 0z"
+        />
+        <ellipse class="eye" cx="24.5" cy="28" rx="3.6" ry="5" />
+        <ellipse class="eye" cx="39.5" cy="28" rx="3.6" ry="5" />
+      </svg>
+      <div>
+        <h1>Ghost Attractors</h1>
+        <p><span class="zh">幽灵吸引子</span> · Chaos Laboratory<span class="live"><i></i>Live</span></p>
+      </div>
+    </header>
+    <aside id="left">
+      <nav id="systems" aria-label="切换系统 Switch system"></nav>
+      <section id="card" class="panel" aria-label="公式卡片 Formula card" hidden></section>
+    </aside>
+    <button id="poster" type="button">导出海报 Poster PNG</button>
+    <aside id="side">
+      <section id="params" class="panel" aria-label="参数 Parameters" hidden></section>
+      <section id="presets" class="panel" aria-label="预设 Presets" hidden></section>
+      <section id="twin" class="panel" aria-label="双生轨迹 Twin Trails" hidden></section>
+      <section id="render" class="panel" aria-label="渲染 Render" hidden></section>
+    </aside>
+    <div id="hint">Ghost Attractors · Lorenz · RK4 dt=0.005 · 拖拽旋转 / 滚轮缩放</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

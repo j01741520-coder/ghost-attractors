@@ -1,0 +1,66 @@
+# 任务清单：幽灵皮肤铺到其余四个系统
+每完成一项就勾掉，并在下面留一句记录（spec 第 4.1 节约定）。没勾的项在记录里写清楚还差什么。
+每个系统做完先出前后对比图给用户看，用户点头再做下一个（需求 4.6）。
+
+- [x] 1. 口径与需求文档
+  - `requirements.md`：用户给的逐系统口径原样记下，转成可在画面上核对的验收标准，列出待定项
+  - _需求：全部_
+  - 记录：口径、验收标准、现状核对、8 条出入与待定都写在 `requirements.md`；用户已定：罗斯勒、陈氏、相泽没有生物只有轨迹最亮的一段，一句话进召唤卡片的新增描述行、公式卡片的「人话」不动，相泽的球可以新增，三体崩解预设要放慢，双生开场快进等前四个做完再定。
+- [x] 2. 底座：每系统默认速度、切换仪式、四个系统启用幽灵皮肤
+  - `SYSTEM_SKIN`（每系统速度与笔头）、`RITUAL`、`shatter.sink`、`glowReveal`、`HauntedSkin.summon`、`registry.haunted()`
+  - _需求：2.1、2.2、4.1、4.2_
+  - 记录：默认速度 100 / 480 / 100 / 160 / 240 步/秒（按 1080p 笔头约 530 px/s 反推，三体还要按预设调）；切换时旧轨迹取点成下沉余烬，新轨迹由 `glowReveal` 自下而上浮出；`selfcheck` 输出的 SHA256 与基线相同，`npm run check` 3/3，洛伦兹 62.4 fps、GPU 中位 3.11 ms（旧基线 62.5 fps、3.10 ms）。
+- [x] 3. 缺陷：整段重传被吞，上一个系统的开场轨迹留在显存里
+  - `GlowTrailLayers` 的 `fullPending` 与 `onUpload`
+  - _需求：4.1_
+  - 记录：完整走一遍系统后洛伦兹上多出一条不属于它的线；根因是 three 只传非空的更新范围，下一帧的局部更新吞掉了整段重传。修复后切回洛伦兹第一次上传就是整段 360012 字节，排查过程、假设排除表和教训写在 `design.md`。
+- [x] 4. 罗斯勒
+  - `SystemLook`（颜色、两层辉光、亮头提亮、光晕倍数）、`ROSSLER_LOOK`、背景光晕渐变、`uHeadBoost`
+  - _需求：1.1、1.5、2.1、4.1、4.2、4.3、4.4_
+  - 记录：代码与验证做完（build、selfcheck 哈希、check 3/3、洛伦兹对比与帧率，见 `design.md`），前后对比图在 `screenshots/haunted-step2-rossler-before-after.png`；用户看过前后对比图并同意用新版（2026-11-06），并说之后「怎样好看就怎么来」。第一版整条线白热像霓虹管，笔头不突出，已改成淡紫身体加白亮笔头。
+- [x] 5. 陈氏
+  - 按轨迹所在的涡旋着色，跳边时橙紫翻色；着色器新增按位置着色的模式，不破坏按排位着色
+  - _需求：1.2、4.1、4.2、4.4_
+  - 记录：代码与验证做完（build、selfcheck 哈希、check 3/3、洛伦兹与罗斯勒对比、帧率，见 `design.md`）。前后对比图在 `screenshots/haunted-step3-chen-before-after.png`，笔尖穿过中线的连拍在 `screenshots/haunted-step3-chen-cross-contact.png`；用户看过对比图后说「继续」，没有提修改意见（外观此前已授权按观感定）。按位置着色沿两个涡旋中心的连线分两侧（`CHEN_LOOK.side`），笔尖约每 0.6 秒穿过一次中线、颜色翻一次；洛伦兹那套亮度会把中心叠成一整片白，改成身体压暗、笔头提亮。**偏离主 spec 第 4.2 节登记表**：陈氏默认视角从（距离 25、仰角 0°、方位 0°）改成 `CHEN_VIEW`（距离 20、仰角 12°、方位 135°），否则两个涡旋被压成一颗白心；撤销办法是删掉 `registry.ts` 陈氏条目里的 `camera: CHEN_VIEW`。快照 `snapshots/haunted-rollout-step3-chen-src`、`-build`。
+- [x] 6. 相泽
+  - 一颗不发光、只被轨迹照亮的透明球，轨迹不越出球面
+  - _需求：1.3、4.1、4.2、4.3、4.4_
+  - 记录：代码与验证做完（build、selfcheck 哈希、check 3/3、罗斯勒与陈氏逐像素不变、洛伦兹对比、帧率，见 `design.md`），等用户看前后对比图 `screenshots/haunted-step4-aizawa-before-after.png`（球被轨迹照亮的连拍在 `screenshots/haunted-step4-aizawa-orb-contact.png`）。球是新加的物体（用户已同意），半径 10.45（默认参数下轨迹离原点最远 10.106），自己不发光，球面每个顶点的光由轨迹上取的 2000 个采样点照出来；轨迹的泛光在球轮廓外被裁掉，球外的光 8.71% → 0.00%。开关球的 GPU 开销 0.00 到 0.03 ms，相泽 2.91 ms（第 1 步的构建 2.96 ms）。视角没动。采样数与分段首版是 4000、128 × 64，对半砍时 `strideRef` 误改成 15 使亮度减半，已改回 7.5，经过写在 `design.md`。顺带发现一个第 1 步就有的缺陷（切回洛伦兹时蝴蝶暗膜先于轨迹出现），没动，列在 `design.md` 相泽一节的末尾，收尾时问用户。快照 `snapshots/haunted-rollout-step4-aizawa-src`、`-build`。
+- [x] 6b. 罗斯勒、陈氏提亮（用户看完相泽后说「除了洛伦兹剩下的不是很惊艳」）
+  - `ROSSLER_VIEW`、`ROSSLER_LOOK`、`CHEN_LOOK`
+  - _需求：4.1、4.2、4.3、4.4_
+  - 记录：与洛伦兹并排整帧实测，罗斯勒亮度总量只有洛伦兹的 4%、只占画面宽 19%，陈氏 45%。罗斯勒视角距离 35 → 21，两个系统提亮，亮度总量到洛伦兹的 0.69 倍和 0.77 倍，近白不到 9%（见 `design.md` 第 4.5 步）。**偏离主 spec 第 4.2 节登记表**：罗斯勒默认视角距离 35 → 21，撤销办法是删掉 `registry.ts` 罗斯勒条目里的 `camera: ROSSLER_VIEW`。build、selfcheck 哈希、check 3/3、帧率（罗斯勒 3.03 → 2.99 ms，陈氏 2.99 → 3.03 ms）、洛伦兹画面都核对过。前后对比图 `screenshots/haunted-step4b-rossler-chen-before-after.png`，四系统并排 `screenshots/haunted-step4b-four-systems-now.png`。等用户看图。快照 `snapshots/haunted-rollout-step4b-brighten-src`、`-build`。
+- [x] 6c. 罗斯勒的雾蛇（C 方案样板）
+  - `penPose.ts`、`snakeHead.ts`、`SNAKE`、`PenHead`、`updateSnake`、`GlowButterfly.setPresence`
+  - _需求：1.1、4.1、4.2、4.4_
+  - 记录：用户选 C（每个系统一个笔头角色）后先做罗斯勒当样板。俯视蛇头：轮廓、两只琥珀色发光短线眼睛、分叉信子、张开的口与毒牙；张嘴取竖直速度（笔头往上窜），吐信取绕洞角度（每圈一次）。看样三版：侧面像笔尖或叶子，第二版像鱼头，第三版认得出是蛇。build、selfcheck 哈希、check 3/3、罗斯勒关掉蛇头后与第 4.5 步构建逐像素相同、陈氏与相泽逐像素不变、洛伦兹对比、帧率（GPU 中位约多 0.05 ms，fps 不变）都核对过，见 `design.md` 第 5 步。前后对比图 `screenshots/haunted-step5-rossler-snake-before-after.png`。顺手修了切回洛伦兹时黑色蝶影先于轨迹出现的旧缺陷（没有先问用户，撤销是一行），对比图 `screenshots/haunted-step5-lorenz-return-defect-fixed.png`。等用户看图。快照 `snapshots/haunted-rollout-step5-rossler-snake-src`、`-build`。
+- [x] 6d. 陈氏的「会翻面的心」（C 方案）
+  - `penShapes.ts`、`heartHead.ts`、`HEART`、`PenHead = 'heart'`、`updateHeart`、`HauntedSkin.revealAt`
+  - _需求：1.2、4.1、4.2、4.4_
+  - 记录：用户看过雾蛇说「还行吧，继续做下一个吧」后做的。一枚有厚度的心形牌贴在笔尖上，面朝镜头、正立，一面紫一面橙；翻转角与轨迹颜色取同一个量（笔尖在两个涡旋连线上的投影），角度过一根弹簧，每次翻面约 0.15 秒、落定时晃一下（直接跟着转只有 0.04 秒，看不出在翻）。仪式里的淡入第一版比轨迹早亮，改成按心所在的屏幕高度算（与轨迹着色器同一个公式）。build（`index-syTqlMwu.js`）、selfcheck 哈希、check 3/3 都过；陈氏 GPU 中位 3.03 / 3.01 ms 对 3.02 / 2.98 ms（多约 0.02 ms），fps 不变；与第 5 步的构建比，洛伦兹、罗斯勒、相泽逐像素不变（至多 1 个像素差 1 级），陈氏差异全在心的位置；`chen.penHead` 改 `'none'` 后与第 5 步逐像素相同（撤销是一行）。见 `design.md` 第 6 步。前后对比图 `screenshots/haunted-step6-chen-heart-before-after.png`。没有新的与主 spec 的出入。等用户看图。快照 `snapshots/haunted-rollout-step6-chen-heart-src`、`-build`。
+- [x] 6e. 相泽的「球里的水母」（C 方案）
+  - 伞盖随 z 方向速度收缩与张开，触须走轨迹最近一段；必须留在球内，它的光算进球面的采样光
+  - `penShapes.ts`（`glowFill`）、`jellyHead.ts`、`JELLY`、`PenHead = 'jelly'`、`updateJelly`、`OrbShell.setExtraLight`
+  - _需求：1.3_
+  - 记录：用户看过心回复「继续」后做的。一只直立、面朝镜头的海月水母：波浪裙边的伞盖、辐管、四叶草形的暖金灯芯（轨迹最新点落在灯芯上）、11 条紫触须、4 条橙口腕，触须每个点慢半拍地跟，所以向身后拖开。搏动取绕竖直轴的圈（d = 3.5 把转速钉死，每圈正好 180 步，160 步/秒下 1.13 秒一次），强弱取竖直速度：往上冲满力收缩（实测峰值 0.98），往下沉只留余颤、伞张开。整只水母每帧被挪进球内、每个点夹在球内；水母当作球的一个额外光源照亮球面。第一版太小（约 57 像素）、灯芯烧白，第二版伞宽约 130 像素。与计划的出入：触须没有走轨迹最近一段（会和最亮的一段轨迹叠在一起，看不出是触须），改成从裙边垂下慢半拍地跟。build（`index-Uf8QYZD4.js`）、selfcheck 哈希、check 3/3 都过；水母与轨迹的光漏到球外都是 0.00%；相泽 GPU 中位多约 0.05 ms（六组有效差 −0.07 到 +0.16），fps 不变；与第 6 步的构建比，洛伦兹、罗斯勒、陈氏逐像素不变（至多 2 个像素差 1 级），相泽的差异全在球里；`aizawa.penHead` 改 `'none'` 后与第 6 步逐像素相同（至多 2 个像素差 1 级，撤销是一行）。见 `design.md` 第 7 步。前后对比图 `screenshots/haunted-step7-aizawa-jelly-before-after.png`。没有新的与主 spec 的出入。等用户看图。快照 `snapshots/haunted-rollout-step7-aizawa-jelly-src`、`-build`。
+- [x] 7. 三体
+  - 三团鬼火、每条轨迹各自配色、崩解预设放慢、被甩出去的一团拖尾后熄灭；三个青白标记点（`TRAIL_HEAD_RGB`）不改
+  - `flameHead.ts`、`FLAME`、`THREE_BODY_LOOKS`、`trailPalettesForSystem`、`SystemLook.fade`、`presetFlow` / `flowOf`、`HauntedSkin.updateEscape`、`Simulation.setBodyPresence`
+  - _需求：1.4、4.1、4.2、4.4_
+  - 记录：用户看过水母说「做的还不错留下吧，后面直接做完」后做的。每颗星一团鬼火（南瓜橙、幽灵紫、惨白），标记点是火芯，火尾取这颗星最近 70 步的路；三条轨迹各自配色，三体的渐隐指数 30（填满后不再叠成一圈白）。混沌崩解默认 60 步/秒。熄灭取方程里的量：被甩在外面的那颗星相对另两颗质心的能量变正、正在远离，就判定再也回不来，火变小、乱闪、熄掉，它的轨迹和标记点一起淡掉（离线实测八字从不触发，崩解第 160 步触发、第 277 步熄完，60 步/秒下 2.7 到 4.6 秒）。切换仪式里鬼火和标记点随显现前沿亮起。build（`index-DW6_uQ5f.js`）、selfcheck 哈希、check 3/3 都过；其余四个系统与第 7 步的构建逐像素相同；改回原样后与第 7 步至多 38 个像素差 1 级；三体 GPU 中位多约 0.1 ms，fps 不变。**与主 spec 的出入**：崩解 60 步/秒（用户定的慢放）、三体渐隐指数 30（主 spec 1.7）、被甩出去那颗的标记点会淡（主 spec 定三颗同色同款，颜色大小没改）。见 `design.md` 第 8 步。前后对比图 `screenshots/haunted-step8-three-body-flames-before-after.png`。用户看过说「鬼火留」。快照 `snapshots/haunted-rollout-step8-three-body-flames-src`、`-build`。
+- [x] 8. 召唤卡片的形态描述
+  - `systemSwitcher.ts` 与 `index.html` 样式：公式预览下多一行，取口径里的一句话；`cardContent.ts` 不动
+  - _需求：3.1、3.2_
+  - 记录：每张卡片在公式预览下多中文一句话（逐字照口径）和一行英文，文字登记在 `theme.ts` 的 `SUMMON_LINES`，只在幽灵皮肤下显示；`cardContent.ts` 没动。英文是照中文直译的，用户说不改。截图 `screenshots/haunted-step9-summon-cards.png`，见 `design.md` 第 9 步。
+- [ ] 9. 收尾
+  - 更新 `visual-direction.md`（若笔头原则有变）；全套验证；删除 `.scratch`；确认双生开场快进；确认用户接受第 5 步顺手修的蝴蝶暗膜淡入（见 `design.md` 第 5 步）；`visual-direction.md` 记下每个系统的笔头角色；可选：把 `PenPose` 与蝴蝶里重复的姿态算法合并；关掉 5175 / 5176 / 5177 / 5178 等预览与开发服务器
+  - _需求：4.1、4.4、4.5_
+  - 记录：用户定了「双生快进，保留，不要改，鬼火留」。双生开场快进做完：开双生后先按 720 步/秒，两条轨迹间距第一次超过 0.1 就平滑放慢回到滑杆的速率，分歧从 36.7 秒提前到 11.5 秒，定格的模拟时间不变（t = 18.335）；build（`index-B_xFe68H.js`）、selfcheck 哈希、check 3/3、其余画面与第 8 步逐像素相同（至多 3 个像素差 1 级），对比图 `screenshots/haunted-step10-twin-fastforward-before-after.png`，快照 `snapshots/haunted-rollout-step10-twin-fastforward-src`、`-build`。第 5 步的修复保留；卡片英文不改；鬼火留。`visual-direction.md` 已记下每个系统的笔头角色。还差：删 `.scratch`（等用户说）。可选的两件（淡入统一、`PenPose` 合并）没做。服务器只留 5175（新构建）给用户看。见 `design.md`「收尾」。
+- [x] 10. 用户看过之后的三处修改（罗斯勒视角、蛇头慢放、首屏左栏）
+  - `ROSSLER_VIEW`、`SystemSkin.pace`、`HauntedSkin.updatePace`、`main.ts` 的 `applyPace`、`index.html` 的召唤卡片样式
+  - _需求：1.1、3.1、4.1、4.2、4.4_
+  - 记录：罗斯勒视角改成仰角 62°、方位 270°、距离 24（往上甩的那一段竖直升起，暗洞接近正圆，圆盘不再压进雾里）；笔头快过 1200 像素/秒时自动慢放（只登记给罗斯勒，20 秒里慢放 9 次、占 28% 的时间，最低 66 步/秒）；召唤卡片去掉公式预览、英文一句话只在当前卡片上显示。build（`index-CRk3_BZz.js`）、selfcheck 哈希、check 3/3；其余系统与第 10 步的构建逐像素相同（洛伦兹两帧各 2 个像素差 1 级）。**与主 spec 的出入**：罗斯勒视角的仰角和方位也改了（原来只改距离）；**与需求 3.1 的出入**：幽灵皮肤下召唤卡片不再显示公式预览。见 `design.md` 第 11 步。对比图 `screenshots/haunted-step11-rossler-before-after.png`、`screenshots/haunted-step11-left-panel-before-after.png`。用户看过说「可以了」。快照 `snapshots/haunted-rollout-step11-feedback-src`、`-build`。
+- [x] 11. 背景：笔头照亮的空气（用户说「背景有些单调」）
+  - `backdrop.ts` 的 `setPenLights` 与着色器、`hauntedSkin.ts` 的 `updateAirLight`、`theme.ts` 的 `BACKDROP.penLight`
+  - _需求：1.2、4.1、4.2、4.3、4.4、4.5_
+  - 记录：用户没有在三个方向里选，做的是「笔头照亮的雾」的变体，只加光、不加雾。每个笔头周围一团很淡的光（半径 0.36 个画面高、强度 0.18），颜色是这个角色的颜色，附近的星点跟着亮；双生各乘 0.6、鬼火各乘 0.55、心乘 0.5（乘 1 时陈氏「一半橙一半紫」的暖度差少了 12%–26%，乘 0.5 时还剩约九成）；相泽的水母不照，画面逐像素不变。build（`index-iqwCvFEE.js`）、selfcheck 哈希、check 3/3；撤销（`air` = `glint` = 0）后四个系统与第 11 步的构建逐像素相同；GPU 中位洛伦兹、三体与第 11 步持平，fps 不变。主 spec 没写随笔头移动的光，是新增。见 `design.md` 第 12 步。对比图 `screenshots/haunted-step12-background-before-after.png`。用户看过说「可以啦，就这样吧」。快照 `snapshots/haunted-rollout-step12-background-src`、`-build`。

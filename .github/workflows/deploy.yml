@@ -1,0 +1,54 @@
+# 推到 main 时自动构建并发布到 GitHub Pages（spec 第 3 节「部署」）。
+# 第一次用之前，在仓库 Settings → Pages 里把 Source 设成 GitHub Actions。
+# 数值自检不过就不发布（spec 第 4.4 节：数学层出错，按纪律先停）。
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一时间只发布一次；正在进行的发布不取消
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Numeric self-check (Lorenz fixed point, Lorenz bounded chaos, three-body figure-8)
+        run: npm run check
+      - name: Type-check and build
+        run: npm run build
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
