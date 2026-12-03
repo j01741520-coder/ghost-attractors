@@ -2,7 +2,7 @@
 
 **A haunted 3D chaos laboratory in your browser: summon strange attractors, drag their parameters past the edge of order, and watch chaos bloom.**
 
-**[Play it in your browser](https://j01741520-coder.github.io/ghost-attractors/)** · Kiroween 2026 · Costume Contest
+**[Play it in your browser](https://j01741520-coder.github.io/ghost-attractors/)** · **[Watch the demo (2:28)](https://www.youtube.com/watch?v=hSshX_89wxU)** · Kiroween 2026 · Costume Contest
 
 ![The Lorenz attractor drawn by a glowing butterfly, with the summoning list, the formula card and the parameter sliders around it](docs/hero.jpg)
 
